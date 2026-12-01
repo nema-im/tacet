@@ -2,7 +2,6 @@ name: release
 
 # A tag v<version> publishes:
 #   - binaries for Linux, macOS, Windows (amd64/arm64) and checksums.txt on the release page
-#   - the Homebrew cask in nema-im/homebrew-tap (when HOMEBREW_TAP_TOKEN is set)
 #   - ghcr.io/nema-im/tacet:<version> and :<major.minor>, the binary alone
 on:
   push:
@@ -31,7 +30,6 @@ jobs:
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
 
   image:
     runs-on: ubuntu-latest

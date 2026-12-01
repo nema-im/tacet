@@ -35,10 +35,9 @@ release's `checksums.txt` and installs to `/usr/local/bin` if writable, else
 `~/.local/bin`. Pin a version with `TACET_VERSION=0.1.0`, pick the directory
 with `TACET_INSTALL_DIR`.
 
-Other ways:
+From source:
 
 ```
-brew install nema-im/tap/tacet                          # macOS, Linux
 go install github.com/nema-im/tacet/cmd/tacet@latest    # from source
 ```
 

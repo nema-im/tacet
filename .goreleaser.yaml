@@ -1,4 +1,4 @@
-# A tag v<version> publishes binaries, checksums and the Homebrew cask.
+# A tag v<version> publishes binaries and checksums.
 # The container image is built separately (Dockerfile, release workflow).
 #
 # Runs on macOS: the darwin builds need cgo, which the 1Password SDK uses to
@@ -46,21 +46,3 @@ release:
     owner: nema-im
     name: tacet
 
-# brew install nema-im/tap/tacet
-# Skipped until the tap exists and HOMEBREW_TAP_TOKEN is set.
-homebrew_casks:
-  - name: tacet
-    homepage: https://github.com/nema-im/tacet
-    description: Secrets stay silent. Declare which secrets a project needs, resolve them at runtime.
-    license: MIT
-    repository:
-      owner: nema-im
-      name: homebrew-tap
-      token: '{{ envOrDefault "HOMEBREW_TAP_TOKEN" "" }}'
-    skip_upload: '{{ if not (isEnvSet "HOMEBREW_TAP_TOKEN") }}true{{ end }}'
-    hooks:
-      post:
-        install_steps: |
-          if OS.mac?
-            system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/tacet"]
-          end
