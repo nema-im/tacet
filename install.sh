@@ -7,7 +7,7 @@
 # TACET_INSTALL_DIR  target directory, default: /usr/local/bin if writable,
 #                    else ~/.local/bin
 #
-# The archive is checked against the release's checksums.txt before anything
+# The archive is checked against its .sha256 from the release before anything
 # is installed.
 set -eu
 
@@ -52,10 +52,10 @@ asset="tacet_${version}_${os}_${arch}.tar.gz"
 base="https://github.com/$repo/releases/download/v$version"
 say "downloading $asset"
 fetch "$base/$asset" "$tmp/$asset"
-fetch "$base/checksums.txt" "$tmp/checksums.txt"
+fetch "$base/$asset.sha256" "$tmp/$asset.sha256"
 
-want=$(awk -v f="$asset" '$2 == f { print $1 }' "$tmp/checksums.txt")
-[ -n "$want" ] || die "$asset is not listed in checksums.txt"
+want=$(awk 'NR == 1 { print $1 }' "$tmp/$asset.sha256")
+[ -n "$want" ] || die "no checksum for $asset"
 if command -v sha256sum >/dev/null 2>&1; then
 	got=$(sha256sum "$tmp/$asset" | awk '{ print $1 }')
 else

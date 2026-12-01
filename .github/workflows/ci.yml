@@ -24,7 +24,7 @@ jobs:
       - run: go test ./...
 
   release-check:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
         with:

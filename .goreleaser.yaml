@@ -1,21 +1,15 @@
-# A tag v<version> publishes binaries and checksums.
-# The container image is built separately (Dockerfile, release workflow).
+# A tag v<version> publishes the Linux and Windows binaries, each with a
+# <archive>.sha256 next to it. They are static (CGO_ENABLED=0), sign in with a
+# service account and build on any runner, so a release never waits for macOS.
 #
-# Runs on macOS: the darwin builds need cgo, which the 1Password SDK uses to
-# talk to the desktop app. Linux and Windows are static (CGO_ENABLED=0) and
-# sign in with a service account.
+# The macOS archives need cgo (the 1Password SDK talks to the desktop app
+# through it) and are built on a macOS runner by the release workflow, which
+# uploads them to the same release in the same naming and checksum format.
+# The container image is built there too (Dockerfile).
 version: 2
 project_name: tacet
 
 builds:
-  - id: darwin
-    main: ./cmd/tacet
-    binary: tacet
-    goos: [darwin]
-    goarch: [amd64, arm64]
-    env: [CGO_ENABLED=1]
-    flags: [-trimpath]
-    ldflags: ["-s -w -X github.com/nema-im/tacet/internal/cli.Version={{ .Version }}"]
   - id: static
     main: ./cmd/tacet
     binary: tacet
@@ -34,7 +28,7 @@ archives:
     files: [LICENSE, README.md]
 
 checksum:
-  name_template: checksums.txt
+  split: true
 
 changelog:
   sort: asc

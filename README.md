@@ -31,7 +31,7 @@ curl -fsSL https://raw.githubusercontent.com/nema-im/tacet/main/install.sh | sh
 ```
 
 Linux and macOS, amd64 and arm64. The script verifies the download against the
-release's `checksums.txt` and installs to `/usr/local/bin` if writable, else
+release's `.sha256` file and installs to `/usr/local/bin` if writable, else
 `~/.local/bin`. Pin a version with `TACET_VERSION=0.1.0`, pick the directory
 with `TACET_INSTALL_DIR`.
 

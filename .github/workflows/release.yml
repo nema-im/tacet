@@ -1,7 +1,9 @@
 name: release
 
 # A tag v<version> publishes:
-#   - binaries for Linux, macOS, Windows (amd64/arm64) and checksums.txt on the release page
+#   - Linux and Windows binaries (amd64/arm64), each with <archive>.sha256
+#   - macOS binaries, uploaded to the same release once a macOS runner is free
+#     (they need cgo for the 1Password desktop app sign-in)
 #   - ghcr.io/nema-im/tacet:<version> and :<major.minor>, the binary alone
 on:
   push:
@@ -13,8 +15,7 @@ permissions:
 
 jobs:
   binaries:
-    # macOS, because the darwin builds need cgo (1Password desktop app sign-in).
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
         with:
@@ -30,6 +31,31 @@ jobs:
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  darwin:
+    needs: binaries
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: build and upload
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          for arch in arm64 amd64; do
+            dir="$(mktemp -d)"
+            CGO_ENABLED=1 GOOS=darwin GOARCH=$arch go build -trimpath \
+              -ldflags "-s -w -X github.com/nema-im/tacet/internal/cli.Version=$v" \
+              -o "$dir/tacet" ./cmd/tacet
+            cp LICENSE README.md "$dir/"
+            a="tacet_${v}_darwin_${arch}.tar.gz"
+            tar -czf "$a" -C "$dir" tacet LICENSE README.md
+            shasum -a 256 "$a" | awk '{ print $1 }' > "$a.sha256"
+            gh release upload "$GITHUB_REF_NAME" "$a" "$a.sha256" --clobber
+          done
 
   image:
     runs-on: ubuntu-latest
