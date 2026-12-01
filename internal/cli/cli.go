@@ -42,6 +42,7 @@ Usage:
   tacet set KEY [--ref REF]                         store a value (read from stdin, hidden on a terminal)
   tacet import FILE [--prefix REF] [--dry-run]      move values from an existing .env file into the backends
   tacet check [--verify]                            compare manifest, bindings and backends (no values shown)
+  tacet diff FILE...                                compare with existing .env files (no values shown)
   tacet export [--format sh|dotenv]                 print the secrets, e.g. eval "$(tacet export)"
   tacet run -- COMMAND [ARGS...]                    run a command with the secrets in its environment
 
@@ -126,6 +127,8 @@ func run(args []string, stdin *os.File, stdout, stderr io.Writer) int {
 		err = a.cmdImport(rest)
 	case "check":
 		err = a.cmdCheck(rest)
+	case "diff":
+		err = a.cmdDiff(rest)
 	case "export":
 		err = a.cmdExport(rest)
 	case "run":

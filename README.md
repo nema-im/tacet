@@ -104,6 +104,7 @@ tacet ls [REF]                                    browse a backend (names only)
 tacet set KEY [--ref REF]                         store a value (stdin, hidden on a terminal)
 tacet import FILE [--prefix REF] [--dry-run]      move values from an existing .env file
 tacet check [--verify]                            manifest ↔ bindings ↔ backends, no values shown
+tacet diff FILE...                                same values as these .env files? (no values shown)
 tacet export [--format sh|dotenv]                 eval "$(tacet export)"
 tacet run -- COMMAND [ARGS...]                    run with the secrets in the environment
 ```
@@ -121,6 +122,7 @@ tacet import .env.local --stage prod --prefix local://nema/slack/prod --dry-run
 tacet import .env.local --stage prod --prefix local://nema/slack/prod
 tacet link GITLAB_TOKEN local://shared/gitlab-token --stage prod   # share one value
 tacet check --stage prod --verify
+tacet diff .env .env.local --stage prod   # nothing lost? then delete .env.local
 ```
 
 ## Sharing a local store
