@@ -12,8 +12,9 @@
 // or field if it is missing; vaults are never created.
 //
 // Sign-in, in this order:
-//   - OP_SERVICE_ACCOUNT_TOKEN, or TACET_OP_TOKEN_FILE (a file holding the
-//     token): a service account, for CI and servers.
+//   - OP_SERVICE_ACCOUNT_TOKEN, TACET_OP_TOKEN_FILE (a file holding the
+//     token) or ~/.config/tacet/op-token: a service account, for CI and
+//     servers. The default file must not be readable by group or others.
 //   - TACET_OP_ACCOUNT (or OP_ACCOUNT): the account name as shown in the
 //     1Password desktop app; the app asks for approval (Touch ID etc.).
 //     Needs a build with cgo, which is the default on macOS.
@@ -26,6 +27,8 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -33,6 +36,7 @@ import (
 	op "github.com/1password/onepassword-sdk-go"
 
 	"github.com/nema-im/tacet/internal/backend"
+	"github.com/nema-im/tacet/internal/config"
 )
 
 // Scheme is the reference scheme of this backend.
@@ -85,13 +89,9 @@ func (b *Backend) client(ctx context.Context) (api, error) {
 }
 
 func signIn(ctx context.Context, version string) (api, error) {
-	token := strings.TrimSpace(os.Getenv("OP_SERVICE_ACCOUNT_TOKEN"))
-	if f := os.Getenv("TACET_OP_TOKEN_FILE"); token == "" && f != "" {
-		data, err := os.ReadFile(f)
-		if err != nil {
-			return nil, fmt.Errorf("TACET_OP_TOKEN_FILE: %w", err)
-		}
-		token = strings.TrimSpace(string(data))
+	token, err := serviceAccountToken()
+	if err != nil {
+		return nil, err
 	}
 	account := os.Getenv("TACET_OP_ACCOUNT")
 	if account == "" {
@@ -104,7 +104,7 @@ func signIn(ctx context.Context, version string) (api, error) {
 	case account != "":
 		opts = append(opts, op.WithDesktopAppIntegration(account))
 	default:
-		return nil, errors.New("not signed in: set OP_SERVICE_ACCOUNT_TOKEN (or TACET_OP_TOKEN_FILE) for a service account, or TACET_OP_ACCOUNT to the account name shown in the 1Password app")
+		return nil, errors.New("not signed in: set OP_SERVICE_ACCOUNT_TOKEN, TACET_OP_TOKEN_FILE or put the token in " + TokenFileName + " in the tacet directory for a service account, or set TACET_OP_ACCOUNT to the account name shown in the 1Password app")
 	}
 	c, err := op.NewClient(ctx, opts...)
 	if err != nil {
@@ -498,4 +498,40 @@ func newID() string {
 		panic(err)
 	}
 	return hex.EncodeToString(b[:])
+}
+
+// TokenFileName is the service account token file looked up in the tacet
+// directory (~/.config/tacet) when no token is given otherwise.
+const TokenFileName = "op-token"
+
+// serviceAccountToken returns the service account token, or "" if none is
+// configured.
+func serviceAccountToken() (string, error) {
+	if t := strings.TrimSpace(os.Getenv("OP_SERVICE_ACCOUNT_TOKEN")); t != "" {
+		return t, nil
+	}
+	if f := os.Getenv("TACET_OP_TOKEN_FILE"); f != "" {
+		data, err := os.ReadFile(f)
+		if err != nil {
+			return "", fmt.Errorf("TACET_OP_TOKEN_FILE: %w", err)
+		}
+		return strings.TrimSpace(string(data)), nil
+	}
+	home, err := config.Home()
+	if err != nil {
+		return "", nil
+	}
+	f := filepath.Join(home, TokenFileName)
+	fi, err := os.Stat(f)
+	if err != nil {
+		return "", nil
+	}
+	if runtime.GOOS != "windows" && fi.Mode().Perm()&0o077 != 0 {
+		return "", fmt.Errorf("%s is readable by others (mode %v); run chmod 600 %s", f, fi.Mode().Perm(), f)
+	}
+	data, err := os.ReadFile(f)
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(string(data)), nil
 }

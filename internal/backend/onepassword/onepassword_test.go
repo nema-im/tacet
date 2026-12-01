@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -244,5 +247,32 @@ func TestSignInNeedsCredentials(t *testing.T) {
 	_, err := New("test").Get(context.Background(), ref(t, "op://a/b/c"))
 	if err == nil || !strings.Contains(err.Error(), "not signed in") {
 		t.Fatalf("got %v", err)
+	}
+}
+
+func TestServiceAccountToken(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("TACET_HOME", dir)
+	t.Setenv("OP_SERVICE_ACCOUNT_TOKEN", "")
+	t.Setenv("TACET_OP_TOKEN_FILE", "")
+	if tok, err := serviceAccountToken(); tok != "" || err != nil {
+		t.Fatalf("no token configured: %q, %v", tok, err)
+	}
+	f := filepath.Join(dir, TokenFileName)
+	if err := os.WriteFile(f, []byte("ops_file\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if tok, err := serviceAccountToken(); tok != "ops_file" || err != nil {
+		t.Fatalf("default file: %q, %v", tok, err)
+	}
+	if runtime.GOOS != "windows" {
+		os.Chmod(f, 0o644)
+		if _, err := serviceAccountToken(); err == nil {
+			t.Fatal("a token file readable by others must be refused")
+		}
+	}
+	t.Setenv("OP_SERVICE_ACCOUNT_TOKEN", "ops_env")
+	if tok, _ := serviceAccountToken(); tok != "ops_env" {
+		t.Fatalf("env must win: %q", tok)
 	}
 }

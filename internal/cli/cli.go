@@ -52,8 +52,9 @@ Common flags (any command):
 
 Backends:
   local://path/to/secret          age-encrypted files in the store
-  op://vault/item[/section]/field 1Password; sign in with OP_SERVICE_ACCOUNT_TOKEN
-                                  (or TACET_OP_TOKEN_FILE), or TACET_OP_ACCOUNT for the desktop app
+  op://vault/item[/section]/field 1Password; sign in with OP_SERVICE_ACCOUNT_TOKEN,
+                                  TACET_OP_TOKEN_FILE or ~/.config/tacet/op-token (0600),
+                                  or TACET_OP_ACCOUNT for the desktop app
 
 Files:
   tacet.yml                      the secrets a project needs (committed)

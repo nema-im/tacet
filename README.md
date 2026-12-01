@@ -78,8 +78,9 @@ tacet keeps one value per secret and lets every project point at it.
     match by ID, else by title (ignoring case); titles containing `/` must be
     referenced by ID. `tacet set` creates a missing item (category API
     Credential, tag `tacet`) or field (concealed); it never creates vaults.
-    Sign-in: `OP_SERVICE_ACCOUNT_TOKEN` or `TACET_OP_TOKEN_FILE` for a service
-    account (CI, servers), else `TACET_OP_ACCOUNT` (or `OP_ACCOUNT`) with the
+    Sign-in: `OP_SERVICE_ACCOUNT_TOKEN`, `TACET_OP_TOKEN_FILE` or the file
+    `~/.config/tacet/op-token` (mode 0600) for a service account (CI,
+    servers), else `TACET_OP_ACCOUNT` (or `OP_ACCOUNT`) with the
     account name shown in the 1Password app, which then asks for approval. The
     desktop app sign-in needs a build with cgo (the default on macOS).
 
