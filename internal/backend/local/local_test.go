@@ -1,6 +1,7 @@
 package local
 
 import (
+	"runtime"
 	"context"
 	"errors"
 	"os"
@@ -59,7 +60,7 @@ func TestRoundTrip(t *testing.T) {
 	if strings.Contains(string(raw), "s3cr") {
 		t.Fatal("plaintext on disk")
 	}
-	if fi, _ := os.Stat(file); fi.Mode().Perm() != 0o600 {
+	if fi, _ := os.Stat(file); runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600 {
 		t.Fatalf("mode = %v", fi.Mode().Perm())
 	}
 	if _, err := os.Stat(filepath.Join(s.Dir, RecipientsFile)); err != nil {
