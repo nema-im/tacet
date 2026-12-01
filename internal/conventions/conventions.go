@@ -57,6 +57,29 @@ type Service struct {
 	URL  string `yaml:"url,omitempty"`
 }
 
+// CI says where `tacet ci` writes variables and which token it uses.
+// The token is a reference; {group} is the target's top-level group, so
+// each group can have its own token:
+//
+//	ci:
+//	  gitlab:
+//	    url: https://gitlab.example.com
+//	    token: "op://Infra/tacet - GitLab Token ({group})/token"
+type CI struct {
+	GitLab GitLabCI `yaml:"gitlab,omitempty"`
+}
+
+// GitLabCI is the GitLab part of CI.
+type GitLabCI struct {
+	URL   string `yaml:"url,omitempty"`
+	Token string `yaml:"token,omitempty"`
+}
+
+// TokenRef returns the token reference for a top-level group.
+func (g GitLabCI) TokenRef(group string) string {
+	return expand(g.Token, map[string]string{"group": group})
+}
+
 // Conventions is the content of conventions.yml.
 type Conventions struct {
 	Version       int                `yaml:"version"`
@@ -71,6 +94,7 @@ type Conventions struct {
 	Services      map[string]Service `yaml:"services,omitempty"`
 	PlainFields   []string           `yaml:"plain_fields,omitempty,flow"`
 	Notes         string             `yaml:"notes,omitempty"`
+	CI            CI                 `yaml:"ci,omitempty"`
 
 	Path string `yaml:"-"`
 }

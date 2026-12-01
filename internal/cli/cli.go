@@ -46,6 +46,7 @@ Usage:
   tacet check [--verify]                            compare manifest, bindings and backends (no values shown)
   tacet diff FILE...                                compare with existing .env files (no values shown)
   tacet export [--format sh|dotenv]                 print the secrets, e.g. eval "$(tacet export)"
+  tacet ci ls|set|rm [NAME]                         GitLab CI/CD variables from your secrets (tacet ci help)
   tacet run -- COMMAND [ARGS...]                    run a command with the secrets in its environment
 
 Common flags (any command):
@@ -135,6 +136,8 @@ func run(args []string, stdin *os.File, stdout, stderr io.Writer) int {
 		err = a.cmdCheck(rest)
 	case "diff":
 		err = a.cmdDiff(rest)
+	case "ci":
+		err = a.cmdCI(rest)
 	case "export":
 		err = a.cmdExport(rest)
 	case "run":

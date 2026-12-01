@@ -126,6 +126,29 @@ add the field there instead. `add` never overwrites a value (that is
 proposal; `--item`, `--field`, `--service`, `--kind`, `--purpose`, `--url`
 override any part.
 
+## CI variables
+
+`tacet ci set NAME` copies a secret into a GitLab CI/CD variable, masked,
+hidden and protected by default; `tacet ci ls` shows the variables (names
+and flags only), `tacet ci rm NAME` removes one.
+
+```
+$ tacet ci set OP_SERVICE_ACCOUNT_TOKEN --group nema --from "op://Infra/tacet - Service Account (nema-ci)/credential"
+created OP_SERVICE_ACCOUNT_TOKEN in group nema from op://Infra/… (masked, hidden, protected)
+$ tacet ci set SENTRY_AUTH_TOKEN --stage ci          # the binding of SENTRY_AUTH_TOKEN, into this project
+```
+
+The GitLab URL and token come from `$TACET_GITLAB_URL` / `$TACET_GITLAB_TOKEN`
+or from the conventions file, where the token is itself a reference, per
+top-level group:
+
+```yaml
+ci:
+  gitlab:
+    url: https://gitlab.example.com
+    token: "op://Infra/GitLab Token ({group})/token"
+```
+
 Browse a backend without seeing any value:
 
 ```
@@ -150,6 +173,7 @@ tacet import FILE [--prefix REF] [--dry-run]      move values from an existing .
 tacet check [--verify]                            manifest ↔ bindings ↔ backends, no values shown
 tacet diff FILE...                                same values as these .env files? (no values shown)
 tacet export [--format sh|dotenv]                 eval "$(tacet export)"
+tacet ci ls|set|rm [NAME]                         GitLab CI/CD variables from your secrets
 tacet run -- COMMAND [ARGS...]                    run with the secrets in the environment
 ```
 
