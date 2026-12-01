@@ -77,7 +77,10 @@ func (f *fake) PutItem(_ context.Context, it op.Item) (op.Item, error) {
 func (f *fake) CreateItem(_ context.Context, p op.ItemCreateParams) (op.Item, error) {
 	f.calls["create"]++
 	id := fmt.Sprintf("new%d", len(f.items))
-	it := op.Item{ID: id, VaultID: p.VaultID, Title: p.Title, Category: p.Category, Fields: p.Fields, Sections: p.Sections, Tags: p.Tags}
+	it := op.Item{ID: id, VaultID: p.VaultID, Title: p.Title, Category: p.Category, Fields: p.Fields, Sections: p.Sections, Tags: p.Tags, Websites: p.Websites}
+	if p.Notes != nil {
+		it.Notes = *p.Notes
+	}
 	f.items[id] = it
 	return it, nil
 }
@@ -274,5 +277,35 @@ func TestServiceAccountToken(t *testing.T) {
 	t.Setenv("OP_SERVICE_ACCOUNT_TOKEN", "ops_env")
 	if tok, _ := serviceAccountToken(); tok != "ops_env" {
 		t.Fatalf("env must win: %q", tok)
+	}
+}
+
+func TestSetItem(t *testing.T) {
+	f := newFake()
+	b := newWithAPI(f)
+	ctx := context.Background()
+	opts := backend.ItemOptions{Category: "DATABASE", Tags: []string{"tacet", "stage/prod"}, URL: "https://slack.com", Notes: "made by tacet add", Plain: true}
+	if err := b.SetItem(ctx, ref(t, "op://Shared/nema.modules.slack - Slack App (prod)/client_id"), []byte("123"), opts); err != nil {
+		t.Fatal(err)
+	}
+	var it op.Item
+	for _, x := range f.items {
+		if x.Title == "nema.modules.slack - Slack App (prod)" {
+			it = x
+		}
+	}
+	if it.Category != op.ItemCategoryDatabase || len(it.Tags) != 2 || it.Notes != "made by tacet add" ||
+		len(it.Websites) != 1 || it.Websites[0].URL != "https://slack.com" || it.Fields[0].FieldType != op.ItemFieldTypeText {
+		t.Fatalf("created: %+v", it)
+	}
+	// a second field on the existing item keeps its own type
+	if err := b.SetItem(ctx, ref(t, "op://Shared/"+it.ID+"/client_secret"), []byte("s"), backend.ItemOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if fl := f.items[it.ID].Fields; len(fl) != 2 || fl[1].FieldType != op.ItemFieldTypeConcealed {
+		t.Fatalf("fields: %+v", fl)
+	}
+	if err := b.SetItem(ctx, ref(t, "op://Shared/x/y"), []byte("v"), backend.ItemOptions{Category: "Spaceship"}); err == nil {
+		t.Fatal("unknown category must fail")
 	}
 }

@@ -51,6 +51,24 @@ type Backend interface {
 	Exists(ctx context.Context, ref Ref) (bool, error)
 }
 
+// ItemOptions describe a new entry for backends that keep items with
+// metadata (1Password): category, tags, website (1Password shows the
+// service's logo for it) and notes. Plain stores the field visibly (an ID,
+// a username) instead of concealed. Backends without items ignore them.
+type ItemOptions struct {
+	Category string
+	Tags     []string
+	URL      string
+	Notes    string
+	Plain    bool
+}
+
+// ItemSetter is implemented by backends that use ItemOptions when Set
+// creates an item or a field.
+type ItemSetter interface {
+	SetItem(ctx context.Context, ref Ref, value []byte, opts ItemOptions) error
+}
+
 // Lister is implemented by backends that can show what lies below a
 // reference prefix (names only, never values).
 type Lister interface {

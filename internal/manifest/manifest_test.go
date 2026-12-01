@@ -1,6 +1,8 @@
 package manifest
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -71,5 +73,38 @@ func TestMarshalRoundTrip(t *testing.T) {
 	}
 	if !back.Secrets["A"].Optional || back.Secrets["B"].Optional {
 		t.Fatalf("round trip changed the manifest:\n%s", data)
+	}
+}
+
+func TestAddToFile(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "tacet.yml")
+	src := "# what the module needs\nversion: 1\nproject: nema/modules/slack\nsecrets:\n  # runtime\n  A:\n    stages: [prod]\n"
+	os.WriteFile(p, []byte(src), 0o644)
+	if err := AddToFile(p, "SLACK_BOT_TOKEN", Secret{Stages: []string{"prod"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := AddToFile(p, "A", Secret{Optional: true}); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(p)
+	got := string(data)
+	for _, s := range []string{"# what the module needs", "# runtime", "SLACK_BOT_TOKEN:", "stages: [prod]"} {
+		if !strings.Contains(got, s) {
+			t.Errorf("missing %q in\n%s", s, got)
+		}
+	}
+	m, err := Load(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !m.Secrets["SLACK_BOT_TOKEN"].In("prod") || m.Secrets["SLACK_BOT_TOKEN"].In("ci") || m.Secrets["A"].Optional {
+		t.Fatalf("%+v\n%s", m.Secrets, got)
+	}
+	os.WriteFile(p, []byte("version: 1\nproject: p\nsecrets:\n"), 0o644)
+	if err := AddToFile(p, "B", Secret{}); err != nil {
+		t.Fatal(err)
+	}
+	if m, err := Load(p); err != nil || m.Secrets["B"] == nil {
+		t.Fatalf("%v %+v", err, m)
 	}
 }

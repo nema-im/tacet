@@ -36,6 +36,8 @@ them when a command starts and never writes values to disk in plain text.
 Usage:
   tacet init [--project NAME] [--from .env.local]   create tacet.yml
   tacet identity                                    create or show your age identity
+  tacet add KEY [--stage NAME] [--dry-run]          create a new secret in 1Password, named by your conventions,
+                                                    add it to tacet.yml and link it
   tacet link KEY REF                                bind KEY to a reference, e.g. local://shared/gitlab-token
   tacet unlink KEY                                  remove a binding
   tacet ls [REF]                                    browse a backend, e.g. op://, op://Vault, op://Vault/Item (names only)
@@ -79,7 +81,8 @@ type app struct {
 	ctx    context.Context
 }
 
-func newRegistry() *backend.Registry {
+// newRegistry is a variable so tests can swap in fake backends.
+var newRegistry = func() *backend.Registry {
 	reg := backend.NewRegistry()
 	reg.Register(local.Scheme, func() (backend.Backend, error) {
 		dir, err := config.StorePath()
@@ -116,6 +119,8 @@ func run(args []string, stdin *os.File, stdout, stderr io.Writer) int {
 		err = a.cmdInit(rest)
 	case "identity":
 		err = a.cmdIdentity(rest)
+	case "add":
+		err = a.cmdAdd(rest)
 	case "link":
 		err = a.cmdLink(rest)
 	case "unlink":

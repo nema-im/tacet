@@ -360,6 +360,40 @@ func (b *Backend) Exists(ctx context.Context, ref backend.Ref) (bool, error) {
 // Set writes the field, creating the item, section or field when missing.
 // New fields are concealed; new items are API credentials tagged "tacet".
 func (b *Backend) Set(ctx context.Context, ref backend.Ref, value []byte) error {
+	return b.SetItem(ctx, ref, value, backend.ItemOptions{Tags: []string{"tacet"}})
+}
+
+// categories maps the spellings people use (API_CREDENTIAL, api credential,
+// ApiCredentials) to the SDK's categories.
+var categories = map[string]op.ItemCategory{
+	"apicredential": op.ItemCategoryAPICredentials, "apicredentials": op.ItemCategoryAPICredentials,
+	"database": op.ItemCategoryDatabase, "server": op.ItemCategoryServer, "password": op.ItemCategoryPassword,
+	"login": op.ItemCategoryLogin, "securenote": op.ItemCategorySecureNote, "sshkey": op.ItemCategorySSHKey,
+	"softwarelicense": op.ItemCategorySoftwareLicense,
+}
+
+func category(name string) (op.ItemCategory, error) {
+	if name == "" {
+		return op.ItemCategoryAPICredentials, nil
+	}
+	k := strings.NewReplacer("_", "", " ", "", "-", "").Replace(strings.ToLower(name))
+	c, ok := categories[k]
+	if !ok {
+		return "", fmt.Errorf("unknown 1Password category %q", name)
+	}
+	return c, nil
+}
+
+// SetItem is Set with the metadata a new item or field gets.
+func (b *Backend) SetItem(ctx context.Context, ref backend.Ref, value []byte, opts backend.ItemOptions) error {
+	cat, err := category(opts.Category)
+	if err != nil {
+		return err
+	}
+	ftype := op.ItemFieldTypeConcealed
+	if opts.Plain {
+		ftype = op.ItemFieldTypeText
+	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	p, err := parsePath(ref)
@@ -374,12 +408,19 @@ func (b *Backend) Set(ctx context.Context, ref backend.Ref, value []byte) error 
 	// Item missing: create it with the one field.
 	if it.ID == "" {
 		params := op.ItemCreateParams{
-			Category: op.ItemCategoryAPICredentials,
+			Category: cat,
 			VaultID:  v.ID,
 			Title:    p.item,
-			Tags:     []string{"tacet"},
+			Tags:     opts.Tags,
 		}
-		f := op.ItemField{ID: newID(), Title: p.field, FieldType: op.ItemFieldTypeConcealed, Value: string(value)}
+		if opts.Notes != "" {
+			notes := opts.Notes
+			params.Notes = &notes
+		}
+		if opts.URL != "" {
+			params.Websites = []op.Website{{URL: opts.URL, Label: "website", AutofillBehavior: op.AutofillBehaviorNever}}
+		}
+		f := op.ItemField{ID: newID(), Title: p.field, FieldType: ftype, Value: string(value)}
 		if p.section != "" {
 			s := op.ItemSection{ID: newID(), Title: p.section}
 			params.Sections = []op.ItemSection{s}
@@ -397,7 +438,7 @@ func (b *Backend) Set(ctx context.Context, ref backend.Ref, value []byte) error 
 	if idx >= 0 {
 		it.Fields[idx].Value = string(value)
 	} else {
-		f := op.ItemField{ID: newID(), Title: p.field, FieldType: op.ItemFieldTypeConcealed, Value: string(value)}
+		f := op.ItemField{ID: newID(), Title: p.field, FieldType: ftype, Value: string(value)}
 		if p.section != "" {
 			s, ok, err := section(it, p.section)
 			if err != nil {

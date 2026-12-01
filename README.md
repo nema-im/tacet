@@ -84,6 +84,48 @@ tacet keeps one value per secret and lets every project point at it.
     account name shown in the 1Password app, which then asks for approval. The
     desktop app sign-in needs a build with cgo (the default on macOS).
 
+## Adding a secret by your team's rules
+
+`tacet add KEY` creates a new entry in 1Password, adds KEY to `tacet.yml` and
+links it, so nobody has to remember which vault, which title format and which
+field names the team agreed on. Those rules live in a file you write
+(`~/.config/tacet/conventions.yml` or `$TACET_CONVENTIONS`); tacet ships none.
+
+```yaml
+version: 1
+companies: {nema: Nema}
+purposes:                       # decides the vault
+  - {name: ci, vault: "{company} CI", stages: [ci]}
+  - {name: runtime, vault: "{company} Server", stage_in_title: true}
+title: "{project} - {service} {kind}{stage}"
+tags: [tacet]
+strip_prefixes: [DOCKER_]
+words: {api: API, id: ID}       # spelling in titles
+services:                       # brand spelling; the URL gives the item its logo
+  slack: {name: Slack, url: https://slack.com}
+plain_fields: [client_id]       # stored visibly, everything else concealed
+```
+
+```
+$ tacet add DOCKER_SLACK_BOT_TOKEN --stage prod
+DOCKER_SLACK_BOT_TOKEN (nema/modules/slack, stage prod)
+  vault    Nema Server
+  item     nema.modules.slack - Slack Bot Token (prod)  (new item)
+  field    bot_token
+  website  https://slack.com
+  tags     tacet
+create? y = yes, e = edit, n = cancel [y]:
+value for DOCKER_SLACK_BOT_TOKEN:
+```
+
+The project prefix comes from the manifest's `project`, service, kind and
+field from the variable name, the vault from the stage. If the vault already
+has an item for the same service (say the Slack OAuth App), tacet offers to
+add the field there instead. `add` never overwrites a value (that is
+`tacet set`). Without a terminal it needs `--yes`; `--dry-run` shows the
+proposal; `--item`, `--field`, `--service`, `--kind`, `--purpose`, `--url`
+override any part.
+
 Browse a backend without seeing any value:
 
 ```
@@ -99,6 +141,7 @@ credential  (concealed)
 ```
 tacet init [--project NAME] [--from .env.local]   create tacet.yml (takes names, not values)
 tacet identity                                    create or show your age identity
+tacet add KEY [--dry-run]                         new secret in 1Password, named by your conventions
 tacet link KEY REF                                bind KEY to a reference
 tacet unlink KEY                                  remove a binding
 tacet ls [REF]                                    browse a backend (names only)

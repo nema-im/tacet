@@ -159,3 +159,67 @@ func (m *Manifest) Marshal() ([]byte, error) {
 	}
 	return buf.Bytes(), nil
 }
+
+// AddToFile adds key to the secrets of the manifest at path, keeping the
+// file's comments and order. A key that is already there is left alone.
+func AddToFile(path, key string, s Secret) error {
+	if !ValidKey(key) {
+		return fmt.Errorf("invalid secret name %q", key)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	var doc yaml.Node
+	if err := yaml.Unmarshal(data, &doc); err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
+	if len(doc.Content) == 0 || doc.Content[0].Kind != yaml.MappingNode {
+		return fmt.Errorf("%s: not a manifest", path)
+	}
+	root := doc.Content[0]
+	var secrets *yaml.Node
+	for i := 0; i+1 < len(root.Content); i += 2 {
+		if root.Content[i].Value == "secrets" {
+			secrets = root.Content[i+1]
+		}
+	}
+	if secrets == nil {
+		root.Content = append(root.Content, &yaml.Node{Kind: yaml.ScalarNode, Value: "secrets"}, &yaml.Node{Kind: yaml.MappingNode})
+		secrets = root.Content[len(root.Content)-1]
+	}
+	if secrets.Kind != yaml.MappingNode {
+		// `secrets:` with nothing after it
+		*secrets = yaml.Node{Kind: yaml.MappingNode}
+	}
+	for i := 0; i < len(secrets.Content); i += 2 {
+		if secrets.Content[i].Value == key {
+			return nil
+		}
+	}
+	var val yaml.Node
+	if err := val.Encode(&s); err != nil {
+		return err
+	}
+	if len(val.Content) == 0 {
+		val = yaml.Node{Kind: yaml.MappingNode, Style: yaml.FlowStyle}
+	}
+	secrets.Content = append(secrets.Content, &yaml.Node{Kind: yaml.ScalarNode, Value: key}, &val)
+	var buf bytes.Buffer
+	enc := yaml.NewEncoder(&buf)
+	enc.SetIndent(2)
+	if err := enc.Encode(&doc); err != nil {
+		return err
+	}
+	if err := enc.Close(); err != nil {
+		return err
+	}
+	if _, err := Parse(buf.Bytes()); err != nil {
+		return fmt.Errorf("%s: adding %s would break the manifest: %w", path, key, err)
+	}
+	fi, err := os.Stat(path)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(path, buf.Bytes(), fi.Mode().Perm())
+}
