@@ -67,6 +67,23 @@ type Service struct {
 //	    token: "op://Infra/tacet - GitLab Token ({group})/token"
 type CI struct {
 	GitLab GitLabCI `yaml:"gitlab,omitempty"`
+	GitHub GitHubCI `yaml:"github,omitempty"`
+}
+
+// GitHubCI is the GitHub part of CI. The token is a reference; {owner} is
+// the repository owner or organization:
+//
+//	ci:
+//	  github:
+//	    token: "op://Infra/tacet - GitHub Token ({owner})/token"
+type GitHubCI struct {
+	URL   string `yaml:"url,omitempty"` // API URL for GitHub Enterprise; default https://api.github.com
+	Token string `yaml:"token,omitempty"`
+}
+
+// TokenRef returns the token reference for an owner.
+func (g GitHubCI) TokenRef(owner string) string {
+	return expand(g.Token, map[string]string{"owner": owner})
 }
 
 // GitLabCI is the GitLab part of CI.

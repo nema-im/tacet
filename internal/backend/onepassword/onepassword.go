@@ -15,7 +15,7 @@
 //   - OP_SERVICE_ACCOUNT_TOKEN, TACET_OP_TOKEN_FILE (a file holding the
 //     token) or ~/.config/tacet/op-token: a service account, for CI and
 //     servers. The default file must not be readable by group or others.
-//   - TACET_OP_ACCOUNT (or OP_ACCOUNT): the account name as shown in the
+//   - TACET_OP_ACCOUNT, OP_ACCOUNT or `tacet config set op-account`: the account name as shown in the
 //     1Password desktop app; the app asks for approval (Touch ID etc.).
 //     Needs a build with cgo, which is the default on macOS.
 package onepassword
@@ -93,10 +93,7 @@ func signIn(ctx context.Context, version string) (api, error) {
 	if err != nil {
 		return nil, err
 	}
-	account := os.Getenv("TACET_OP_ACCOUNT")
-	if account == "" {
-		account = os.Getenv("OP_ACCOUNT")
-	}
+	account := config.OPAccount()
 	opts := []op.ClientOption{op.WithIntegrationInfo("tacet", version)}
 	switch {
 	case token != "":
@@ -104,7 +101,7 @@ func signIn(ctx context.Context, version string) (api, error) {
 	case account != "":
 		opts = append(opts, op.WithDesktopAppIntegration(account))
 	default:
-		return nil, errors.New("not signed in: set OP_SERVICE_ACCOUNT_TOKEN, TACET_OP_TOKEN_FILE or put the token in " + TokenFileName + " in the tacet directory for a service account, or set TACET_OP_ACCOUNT to the account name shown in the 1Password app")
+		return nil, errors.New("not signed in: set OP_SERVICE_ACCOUNT_TOKEN, TACET_OP_TOKEN_FILE or put the token in " + TokenFileName + " in the tacet directory for a service account, or for the 1Password app run `tacet config set op-account <account>` (or set TACET_OP_ACCOUNT)")
 	}
 	c, err := op.NewClient(ctx, opts...)
 	if err != nil {

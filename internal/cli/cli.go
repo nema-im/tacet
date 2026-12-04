@@ -46,24 +46,26 @@ Usage:
   tacet check [--verify]                            compare manifest, bindings and backends (no values shown)
   tacet diff FILE...                                compare with existing .env files (no values shown)
   tacet export [--format sh|dotenv]                 print the secrets, e.g. eval "$(tacet export)"
-  tacet ci ls|set|rm [NAME]                         GitLab CI/CD variables from your secrets (tacet ci help)
+  tacet ci ls|set|rm [NAME]                         GitLab CI/CD variables or GitHub Actions secrets (tacet ci help)
   tacet run -- COMMAND [ARGS...]                    run a command with the secrets in its environment
+  tacet config [get|set|unset KEY [VALUE]]          your defaults: stage, op-account (tacet config help)
 
 Common flags (any command):
-  --stage NAME    stage to use (default: $TACET_STAGE, else "dev")
+  --stage NAME    stage to use (default: $TACET_STAGE, else tacet config set stage, else "dev")
   -f PATH         manifest to use (default: tacet.yml here or in a parent directory)
 
 Backends:
   local://path/to/secret          age-encrypted files in the store
   op://vault/item[/section]/field 1Password; sign in with OP_SERVICE_ACCOUNT_TOKEN,
                                   TACET_OP_TOKEN_FILE or ~/.config/tacet/op-token (0600),
-                                  or TACET_OP_ACCOUNT for the desktop app
+                                  or the desktop app: tacet config set op-account ACCOUNT
 
 Files:
   tacet.yml                      the secrets a project needs (committed)
   tacet.bindings.yml             which reference each secret points at, per stage (committed);
                                  link, unlink, set --ref and import write here unless --user is given
 Your own files (override with TACET_HOME, TACET_BINDINGS, TACET_STORE, TACET_IDENTITY):
+  ~/.config/tacet/config.yml     your settings (tacet config)
   ~/.config/tacet/bindings.yml   your bindings; they win over the project's
   ~/.config/tacet/identity.txt   your age identity
   ~/.config/tacet/store/         the local encrypted store
@@ -138,6 +140,8 @@ func run(args []string, stdin *os.File, stdout, stderr io.Writer) int {
 		err = a.cmdDiff(rest)
 	case "ci":
 		err = a.cmdCI(rest)
+	case "config":
+		err = a.cmdConfig(rest)
 	case "export":
 		err = a.cmdExport(rest)
 	case "run":

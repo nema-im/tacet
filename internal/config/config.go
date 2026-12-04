@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 )
 
-// DefaultStage is used when neither --stage nor TACET_STAGE is set.
+// DefaultStage is used when neither --stage, TACET_STAGE nor `tacet config set stage` is set.
 const DefaultStage = "dev"
 
 // Home is the directory for tacet's own files: $TACET_HOME, else
@@ -51,12 +51,13 @@ func StorePath() (string, error) { return pathFromEnv("TACET_STORE", "store") }
 // ($TACET_IDENTITY, else <home>/identity.txt).
 func IdentityPath() (string, error) { return pathFromEnv("TACET_IDENTITY", "identity.txt") }
 
-// Stage picks the stage: the flag value, else $TACET_STAGE, else "dev".
+// Stage picks the stage: the flag value, else $TACET_STAGE, else
+// `tacet config set stage`, else "dev".
 func Stage(flag string) string {
 	if flag != "" {
 		return flag
 	}
-	if v := os.Getenv("TACET_STAGE"); v != "" {
+	if v := setting("stage"); v != "" {
 		return v
 	}
 	return DefaultStage

@@ -80,8 +80,9 @@ tacet keeps one value per secret and lets every project point at it.
     Credential, tag `tacet`) or field (concealed); it never creates vaults.
     Sign-in: `OP_SERVICE_ACCOUNT_TOKEN`, `TACET_OP_TOKEN_FILE` or the file
     `~/.config/tacet/op-token` (mode 0600) for a service account (CI,
-    servers), else `TACET_OP_ACCOUNT` (or `OP_ACCOUNT`) with the
-    account name shown in the 1Password app, which then asks for approval. The
+    servers), else the 1Password app: `tacet config set op-account ACCOUNT`
+    (or `$TACET_OP_ACCOUNT` / `$OP_ACCOUNT`) with the account name, sign-in
+    address or account ID shown in the app, which then asks for approval. The
     desktop app sign-in needs a build with cgo (the default on macOS).
 
 ## Adding a secret by your team's rules
@@ -126,6 +127,24 @@ add the field there instead. `add` never overwrites a value (that is
 proposal; `--item`, `--field`, `--service`, `--kind`, `--purpose`, `--url`
 override any part.
 
+## Settings
+
+`tacet config` shows your defaults and where each comes from; `tacet config
+set` keeps them in `~/.config/tacet/config.yml`, so nothing has to go into a
+shell profile:
+
+```
+$ tacet config set op-account my.1password.eu   # sign in through the 1Password app
+$ tacet config set stage dev                    # stage when --stage is not given
+$ tacet config
+/Users/me/.config/tacet/config.yml
+  stage       dev              (config)
+  op-account  my.1password.eu  (config)
+```
+
+An environment variable wins over the file (`TACET_STAGE`, `TACET_OP_ACCOUNT`,
+`OP_ACCOUNT`), a flag wins over both; `tacet config` says when one does.
+
 ## CI variables
 
 `tacet ci set NAME` copies a secret into a GitLab CI/CD variable, masked,
@@ -147,6 +166,29 @@ ci:
   gitlab:
     url: https://gitlab.example.com
     token: "op://Infra/GitLab Token ({group})/token"
+```
+
+With `--repo OWNER/REPO` (optionally `--github-env ENV`) or `--org ORG` the
+same commands write GitHub Actions secrets. The value is sealed to the
+repository's or organization's public key (libsodium sealed box) before it
+leaves tacet; GitHub never shows it again. Organization secrets are visible
+to private repositories unless you give `--visibility all|selected`.
+
+```
+$ tacet ci set NPM_TOKEN --repo nema-im/tacet --from "op://Nema CI/npm/token"
+created NPM_TOKEN in GitHub nema-im/tacet from op://Nema CI/npm/token (sealed)
+$ tacet ci set DEPLOY_KEY --repo nema-im/site --github-env production --stage ci
+$ tacet ci ls --org nema-im
+```
+
+GitHub's token comes from `$TACET_GITHUB_TOKEN`, else the conventions file
+(`{owner}` is the repository owner or organization), else the GitHub CLI
+(`gh auth token`). It needs permission to manage Actions secrets.
+
+```yaml
+ci:
+  github:
+    token: "op://Infra/GitHub Token ({owner})/token"
 ```
 
 Browse a backend without seeing any value:
@@ -173,11 +215,11 @@ tacet import FILE [--prefix REF] [--dry-run]      move values from an existing .
 tacet check [--verify]                            manifest ↔ bindings ↔ backends, no values shown
 tacet diff FILE...                                same values as these .env files? (no values shown)
 tacet export [--format sh|dotenv]                 eval "$(tacet export)"
-tacet ci ls|set|rm [NAME]                         GitLab CI/CD variables from your secrets
+tacet ci ls|set|rm [NAME]                         GitLab CI/CD variables or GitHub Actions secrets
 tacet run -- COMMAND [ARGS...]                    run with the secrets in the environment
 ```
 
-Every command takes `--stage NAME` (default `$TACET_STAGE`, else `dev`) and
+Every command takes `--stage NAME` (default `$TACET_STAGE`, else `tacet config set stage`, else `dev`) and
 `-f PATH` for the manifest. Files can be moved with `TACET_HOME`,
 `TACET_BINDINGS`, `TACET_STORE` and `TACET_IDENTITY`.
 
