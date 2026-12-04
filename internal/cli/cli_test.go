@@ -61,7 +61,7 @@ func TestWorkflow(t *testing.T) {
 	// keep only real secrets in the manifest
 	os.WriteFile(filepath.Join(e.dir, "tacet.yml"), []byte("version: 1\nproject: nema/slack\nsecrets:\n  TOKEN: {}\n  OTHER: {}\n  OPT: {optional: true}\n"), 0o644)
 
-	if rcp := e.ok("", "identity"); !strings.HasPrefix(rcp, "age1") {
+	if rcp := e.ok("", "identity"); !strings.HasPrefix(rcp, "age1pq1") {
 		t.Fatalf("identity = %q", rcp)
 	}
 

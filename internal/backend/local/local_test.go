@@ -16,7 +16,7 @@ func newStore(t *testing.T) *Store {
 	t.Helper()
 	dir := t.TempDir()
 	id := filepath.Join(dir, "identity.txt")
-	if _, created, err := LoadOrCreateIdentity(id); err != nil || !created {
+	if _, created, err := LoadOrCreateIdentity(id, false); err != nil || !created {
 		t.Fatalf("identity: created=%v err=%v", created, err)
 	}
 	return New(filepath.Join(dir, "store"), id)
@@ -86,5 +86,39 @@ func TestInvalidPaths(t *testing.T) {
 		if err := s.Set(ctx, ref(t, p), []byte("v")); err == nil {
 			t.Errorf("%s: expected an error", p)
 		}
+	}
+}
+
+func TestIdentityKinds(t *testing.T) {
+	dir, ctx := t.TempDir(), context.Background()
+	pq, classic := filepath.Join(dir, "pq.txt"), filepath.Join(dir, "classic.txt")
+	rPQ, _, err := LoadOrCreateIdentity(pq, false)
+	if err != nil || !strings.HasPrefix(rPQ, "age1pq1") {
+		t.Fatalf("post-quantum by default: %q %v", rPQ, err)
+	}
+	rC, _, err := LoadOrCreateIdentity(classic, true)
+	if err != nil || strings.HasPrefix(rC, "age1pq1") || !strings.HasPrefix(rC, "age1") {
+		t.Fatalf("classic: %q %v", rC, err)
+	}
+	// Loading again returns the same key and does not create a new one.
+	if again, created, err := LoadOrCreateIdentity(pq, true); err != nil || created || again != rPQ {
+		t.Fatalf("reload: %q %v %v", again, created, err)
+	}
+
+	// A classic store keeps working.
+	s := New(filepath.Join(dir, "classic-store"), classic)
+	r := ref(t, "local://a/b")
+	if err := s.Set(ctx, r, []byte("v")); err != nil {
+		t.Fatal(err)
+	}
+	if v, err := s.Get(ctx, r); err != nil || string(v) != "v" {
+		t.Fatalf("classic get: %q %v", v, err)
+	}
+
+	// age refuses to mix kinds, so a mixed store fails loudly instead of
+	// writing a file a quantum computer could open.
+	os.WriteFile(filepath.Join(dir, "classic-store", RecipientsFile), []byte(rC+"\n"+rPQ+"\n"), 0o644)
+	if err := s.Set(ctx, r, []byte("w")); err == nil || !strings.Contains(err.Error(), "post-quantum") {
+		t.Fatalf("mixed recipients: %v", err)
 	}
 }

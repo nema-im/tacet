@@ -207,36 +207,65 @@ func (s *Store) ownRecipient() (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if r := recipientOf(ids); r != "" {
+		return r, nil
+	}
+	return "", fmt.Errorf("%s holds no age identity to start the store with; create %s by hand", s.IdentityPath, filepath.Join(s.Dir, RecipientsFile))
+}
+
+// recipientOf returns the public key of the first identity, preferring a
+// post-quantum one.
+func recipientOf(ids []age.Identity) string {
+	classic := ""
 	for _, id := range ids {
-		if x, ok := id.(*age.X25519Identity); ok {
-			return x.Recipient().String(), nil
+		switch x := id.(type) {
+		case *age.HybridIdentity:
+			return x.Recipient().String()
+		case *age.X25519Identity:
+			if classic == "" {
+				classic = x.Recipient().String()
+			}
 		}
 	}
-	return "", fmt.Errorf("%s holds no X25519 identity to start the store with; create %s by hand", s.IdentityPath, filepath.Join(s.Dir, RecipientsFile))
+	return classic
 }
 
 // LoadOrCreateIdentity returns the public recipient of the identity at path,
-// creating a new X25519 identity (mode 0600) if there is none.
-func LoadOrCreateIdentity(path string) (recipient string, created bool, err error) {
+// creating a new identity (mode 0600) if there is none. New identities are
+// post-quantum (ML-KEM-768 + X25519, age1pq1...) unless classic is set: a
+// classic X25519 identity is only needed to join a store whose recipients are
+// all classic, since age refuses to mix the two kinds in one file.
+func LoadOrCreateIdentity(path string, classic bool) (recipient string, created bool, err error) {
 	if data, err := os.ReadFile(path); err == nil {
 		ids, err := age.ParseIdentities(bytes.NewReader(data))
 		if err != nil {
 			return "", false, fmt.Errorf("%s: %w", path, err)
 		}
-		for _, id := range ids {
-			if x, ok := id.(*age.X25519Identity); ok {
-				return x.Recipient().String(), false, nil
-			}
+		if r := recipientOf(ids); r != "" {
+			return r, false, nil
 		}
-		return "", false, fmt.Errorf("%s holds no X25519 identity", path)
+		return "", false, fmt.Errorf("%s holds no age identity", path)
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return "", false, err
 	}
-	id, err := age.GenerateX25519Identity()
-	if err != nil {
-		return "", false, err
+	var id interface {
+		age.Identity
+		String() string
 	}
-	rcp := id.Recipient().String()
+	var rcp string
+	if classic {
+		x, err := age.GenerateX25519Identity()
+		if err != nil {
+			return "", false, err
+		}
+		id, rcp = x, x.Recipient().String()
+	} else {
+		h, err := age.GenerateHybridIdentity()
+		if err != nil {
+			return "", false, err
+		}
+		id, rcp = h, h.Recipient().String()
+	}
 	content := fmt.Sprintf("# created: %s\n# public key: %s\n%s\n", time.Now().UTC().Format(time.RFC3339), rcp, id)
 	if err := fsutil.WriteFileAtomic(path, []byte(content), 0o600); err != nil {
 		return "", false, err

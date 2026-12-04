@@ -291,6 +291,7 @@ func (a *app) cmdInit(args []string) error {
 
 func (a *app) cmdIdentity(args []string) error {
 	fs, _ := a.flags("identity")
+	classic := fs.Bool("classic", false, "create a classic X25519 identity (only to join a store whose recipients are all classic)")
 	if _, err := parse(fs, args); err != nil {
 		return err
 	}
@@ -298,7 +299,7 @@ func (a *app) cmdIdentity(args []string) error {
 	if err != nil {
 		return err
 	}
-	rcp, created, err := local.LoadOrCreateIdentity(path)
+	rcp, created, err := local.LoadOrCreateIdentity(path, *classic)
 	if err != nil {
 		return err
 	}

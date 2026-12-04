@@ -163,7 +163,7 @@ credential  (concealed)
 
 ```
 tacet init [--project NAME] [--from .env.local]   create tacet.yml (takes names, not values)
-tacet identity                                    create or show your age identity
+tacet identity [--classic]                        create or show your age identity (post-quantum)
 tacet add KEY [--dry-run]                         new secret in 1Password, named by your conventions
 tacet link KEY REF                                bind KEY to a reference
 tacet unlink KEY                                  remove a binding
@@ -198,6 +198,14 @@ tacet diff .env .env.local --stage prod   # nothing lost? then delete .env.local
 Add the public key of each machine (`tacet identity` on that machine) as a line
 to `<store>/.recipients`. Secrets written before that must be written again
 (`tacet set`) to include the new recipient.
+
+New identities are post-quantum: age's hybrid ML-KEM-768 + X25519 keys
+(`age1pq1...`), safe as long as either of the two holds. age refuses to mix
+them with classic X25519 keys in one file, since the classic key would undo
+the protection. A store is therefore all post-quantum or all classic. To join
+an older classic store, create your identity with `tacet identity --classic`;
+to move a store over, give every machine a new identity, replace `.recipients`
+and write the secrets again.
 
 ## Roadmap
 
