@@ -309,3 +309,13 @@ func TestSetItem(t *testing.T) {
 		t.Fatal("unknown category must fail")
 	}
 }
+
+func TestWebsiteRejected(t *testing.T) {
+	msg := "invalid user input: encountered the following errors: Only items with a Login or Password category can contain websites for autofilling"
+	if !websiteRejected(errors.New(msg)) {
+		t.Fatal("not recognised")
+	}
+	if websiteRejected(errors.New("vault not found")) {
+		t.Fatal("false positive")
+	}
+}

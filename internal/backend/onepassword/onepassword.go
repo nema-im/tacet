@@ -428,6 +428,17 @@ func (b *Backend) SetItem(ctx context.Context, ref backend.Ref, value []byte, op
 		}
 		params.Fields = []op.ItemField{f}
 		created, err := a.CreateItem(ctx, params)
+		if err != nil && len(params.Websites) > 0 && websiteRejected(err) {
+			// 1Password only lets Login and Password items carry websites; for
+			// other categories keep the address in the notes instead.
+			params.Websites = nil
+			notes := "Website: " + opts.URL
+			if params.Notes != nil {
+				notes = *params.Notes + "\n\n" + notes
+			}
+			params.Notes = &notes
+			created, err = a.CreateItem(ctx, params)
+		}
 		if err != nil {
 			return fmt.Errorf("%s: creating item: %w", ref, err)
 		}
@@ -575,4 +586,10 @@ func serviceAccountToken() (string, error) {
 		return "", err
 	}
 	return strings.TrimSpace(string(data)), nil
+}
+
+// websiteRejected reports whether 1Password refused an item because its
+// category cannot hold websites.
+func websiteRejected(err error) bool {
+	return strings.Contains(strings.ToLower(err.Error()), "can contain websites")
 }
