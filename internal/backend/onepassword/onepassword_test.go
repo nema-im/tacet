@@ -244,6 +244,7 @@ func TestList(t *testing.T) {
 }
 
 func TestSignInNeedsCredentials(t *testing.T) {
+	t.Setenv("TACET_HOME", t.TempDir())
 	for _, k := range []string{"OP_SERVICE_ACCOUNT_TOKEN", "TACET_OP_TOKEN_FILE", "TACET_OP_ACCOUNT", "OP_ACCOUNT"} {
 		t.Setenv(k, "")
 	}

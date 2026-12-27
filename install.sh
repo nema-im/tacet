@@ -3,7 +3,7 @@
 #
 #   curl -fsSL https://raw.githubusercontent.com/nema-im/tacet/main/install.sh | sh
 #
-# TACET_VERSION      version to install (e.g. 0.1.0), default: latest
+# TACET_VERSION      version to install (e.g. 0.6.0), default: latest
 # TACET_INSTALL_DIR  target directory, default: /usr/local/bin if writable,
 #                    else ~/.local/bin
 #

@@ -48,6 +48,7 @@ Usage:
   tacet export [--format sh|dotenv]                 print the secrets, e.g. eval "$(tacet export)"
   tacet ci ls|set|rm [NAME]                         GitLab CI/CD variables or GitHub Actions secrets (tacet ci help)
   tacet run -- COMMAND [ARGS...]                    run a command with the secrets in its environment
+  tacet lock                                        end this 1Password desktop session (macOS)
   tacet config [get|set|unset KEY [VALUE]]          your defaults: stage, op-account (tacet config help)
 
 Common flags (any command):
@@ -106,6 +107,12 @@ var newRegistry = func() *backend.Registry {
 
 // Main runs tacet with args (without the program name) and returns the exit code.
 func Main(args []string) int {
+	if len(args) == 1 && args[0] == "__op-session" {
+		if err := onepassword.ServeSession(Version); err != nil {
+			return 1
+		}
+		return 0
+	}
 	return run(args, os.Stdin, os.Stdout, os.Stderr)
 }
 
@@ -140,6 +147,12 @@ func run(args []string, stdin *os.File, stdout, stderr io.Writer) int {
 		err = a.cmdDiff(rest)
 	case "ci":
 		err = a.cmdCI(rest)
+	case "lock":
+		if len(rest) != 0 {
+			err = errors.New("usage: tacet lock")
+		} else {
+			err = onepassword.Lock()
+		}
 	case "config":
 		err = a.cmdConfig(rest)
 	case "export":

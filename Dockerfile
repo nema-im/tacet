@@ -1,6 +1,6 @@
 # tacet as a tiny image to copy into other images or CI jobs:
 #
-#   COPY --from=ghcr.io/nema-im/tacet:0.1 /usr/local/bin/tacet /usr/local/bin/tacet
+#   COPY --from=ghcr.io/nema-im/tacet:0.6 /usr/local/bin/tacet /usr/local/bin/tacet
 #
 # Static binary: runs on Alpine, Debian, Ubuntu alike. The image carries CA
 # certificates so it can also be run on its own (`docker run ... tacet ls op://`).

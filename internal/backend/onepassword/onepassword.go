@@ -94,16 +94,19 @@ func signIn(ctx context.Context, version string) (api, error) {
 		return nil, err
 	}
 	account := config.OPAccount()
-	opts := []op.ClientOption{op.WithIntegrationInfo("tacet", version)}
+
 	switch {
 	case token != "":
-		opts = append(opts, op.WithServiceAccountToken(token))
+		return newSDK(ctx, version, op.WithServiceAccountToken(token))
 	case account != "":
-		opts = append(opts, op.WithDesktopAppIntegration(account))
+		return desktopClient(ctx, version, account)
 	default:
 		return nil, errors.New("not signed in: set OP_SERVICE_ACCOUNT_TOKEN, TACET_OP_TOKEN_FILE or put the token in " + TokenFileName + " in the tacet directory for a service account, or for the 1Password app run `tacet config set op-account <account>` (or set TACET_OP_ACCOUNT)")
 	}
-	c, err := op.NewClient(ctx, opts...)
+}
+
+func newSDK(ctx context.Context, version string, auth op.ClientOption) (api, error) {
+	c, err := op.NewClient(ctx, op.WithIntegrationInfo("tacet", version), auth)
 	if err != nil {
 		return nil, fmt.Errorf("1Password sign-in: %w", err)
 	}

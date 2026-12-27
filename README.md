@@ -32,7 +32,7 @@ curl -fsSL https://raw.githubusercontent.com/nema-im/tacet/main/install.sh | sh
 
 Linux and macOS, amd64 and arm64. The script verifies the download against the
 release's `.sha256` file and installs to `/usr/local/bin` if writable, else
-`~/.local/bin`. Pin a version with `TACET_VERSION=0.1.0`, pick the directory
+`~/.local/bin`. Pin a version with `TACET_VERSION=0.6.0`, pick the directory
 with `TACET_INSTALL_DIR`.
 
 From source:
@@ -44,7 +44,7 @@ go install github.com/nema-im/tacet/cmd/tacet@latest    # from source
 In a Dockerfile or CI image, copy the static binary from the image:
 
 ```dockerfile
-COPY --from=ghcr.io/nema-im/tacet:0.1 /usr/local/bin/tacet /usr/local/bin/tacet
+COPY --from=ghcr.io/nema-im/tacet:0.6 /usr/local/bin/tacet /usr/local/bin/tacet
 ```
 
 Windows binaries are on the [releases page](https://github.com/nema-im/tacet/releases).
@@ -84,6 +84,24 @@ tacet keeps one value per secret and lets every project point at it.
     (or `$TACET_OP_ACCOUNT` / `$OP_ACCOUNT`) with the account name, sign-in
     address or account ID shown in the app, which then asks for approval. The
     desktop app sign-in needs a build with cgo (the default on macOS).
+
+## Touch ID on macOS
+
+With desktop sign-in, tacet starts a local helper on the first 1Password
+request. Approve once, then run more commands in the same terminal tab.
+The helper reuses the SDK client. Each command reads current values from
+1Password. There is no token file or shared cache of secret values.
+
+The helper exits after 10 minutes without a request. Run `tacet lock` to
+end it early for the current account and terminal. Locking 1Password also
+[revokes the SDK approval](https://developer.1password.com/docs/sdks/concepts/).
+
+The helper checks the macOS user and POSIX process session of each caller.
+Other programs in that same session can use the approved account, including
+for writes. Only run trusted programs there. A new tab or a tool that starts
+a new session for each command needs a separate approval. To use a fresh
+client for each invocation, run `tacet lock` and set
+`export TACET_OP_SESSION=off`. Service accounts always bypass the helper.
 
 ## Adding a secret by your team's rules
 
@@ -217,6 +235,7 @@ tacet diff FILE...                                same values as these .env file
 tacet export [--format sh|dotenv]                 eval "$(tacet export)"
 tacet ci ls|set|rm [NAME]                         GitLab CI/CD variables or GitHub Actions secrets
 tacet run -- COMMAND [ARGS...]                    run with the secrets in the environment
+tacet lock                                        end this terminal's 1Password session (macOS)
 ```
 
 Every command takes `--stage NAME` (default `$TACET_STAGE`, else `tacet config set stage`, else `dev`) and
