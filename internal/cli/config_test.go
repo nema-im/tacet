@@ -3,6 +3,7 @@ package cli
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -32,7 +33,7 @@ func TestConfig(t *testing.T) {
 	}
 	home := os.Getenv("TACET_HOME")
 	fi, err := os.Stat(filepath.Join(home, "config.yml"))
-	if err != nil || fi.Mode().Perm() != 0o600 {
+	if err != nil || (runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600) {
 		t.Fatalf("config.yml: %v %v", fi, err)
 	}
 
