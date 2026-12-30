@@ -21,11 +21,12 @@ const SettingsFileName = "config.yml"
 type Settings struct {
 	Stage     string `yaml:"stage,omitempty"`
 	OPAccount string `yaml:"op_account,omitempty"`
+	Projects  string `yaml:"projects,omitempty"`
 }
 
 // Setting describes one key of `tacet config`.
 type Setting struct {
-	Key   string   // as typed: stage, op-account
+	Key   string   // as typed: stage, op-account, projects
 	Env   []string // environment variables that win over the file
 	Help  string
 	field func(*Settings) *string
@@ -37,6 +38,8 @@ var Keys = []Setting{
 		field: func(s *Settings) *string { return &s.Stage }},
 	{Key: "op-account", Env: []string{"TACET_OP_ACCOUNT", "OP_ACCOUNT"}, Help: "1Password account for the desktop app sign-in (name, sign-in address or account ID)",
 		field: func(s *Settings) *string { return &s.OPAccount }},
+	{Key: "projects", Env: []string{"TACET_PROJECTS"}, Help: "directory with your projects, for tacet profile --all",
+		field: func(s *Settings) *string { return &s.Projects }},
 }
 
 // Lookup returns the setting named key.
@@ -146,3 +149,7 @@ func setting(key string) string {
 // OPAccount is the 1Password account for the desktop app sign-in:
 // $TACET_OP_ACCOUNT, else $OP_ACCOUNT, else `tacet config set op-account`.
 func OPAccount() string { return setting("op-account") }
+
+// Projects is the directory `tacet profile` searches for projects:
+// $TACET_PROJECTS, else `tacet config set projects`; "" when unset.
+func Projects() string { return setting("projects") }

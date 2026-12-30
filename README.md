@@ -32,7 +32,7 @@ curl -fsSL https://raw.githubusercontent.com/nema-im/tacet/main/install.sh | sh
 
 Linux and macOS, amd64 and arm64. The script verifies the download against the
 release's `.sha256` file and installs to `/usr/local/bin` if writable, else
-`~/.local/bin`. Pin a version with `TACET_VERSION=0.6.0`, pick the directory
+`~/.local/bin`. Pin a version with `TACET_VERSION=0.7.0`, pick the directory
 with `TACET_INSTALL_DIR`.
 
 From source:
@@ -44,7 +44,7 @@ go install github.com/nema-im/tacet/cmd/tacet@latest    # from source
 In a Dockerfile or CI image, copy the static binary from the image:
 
 ```dockerfile
-COPY --from=ghcr.io/nema-im/tacet:0.6 /usr/local/bin/tacet /usr/local/bin/tacet
+COPY --from=ghcr.io/nema-im/tacet:0.7 /usr/local/bin/tacet /usr/local/bin/tacet
 ```
 
 Windows binaries are on the [releases page](https://github.com/nema-im/tacet/releases).
@@ -154,14 +154,68 @@ shell profile:
 ```
 $ tacet config set op-account my.1password.eu   # sign in through the 1Password app
 $ tacet config set stage dev                    # stage when --stage is not given
+$ tacet config set projects ~/code              # where tacet profile --all looks for projects
 $ tacet config
 /Users/me/.config/tacet/config.yml
   stage       dev              (config)
   op-account  my.1password.eu  (config)
+  projects    /Users/me/code   (config)
 ```
 
 An environment variable wins over the file (`TACET_STAGE`, `TACET_OP_ACCOUNT`,
-`OP_ACCOUNT`), a flag wins over both; `tacet config` says when one does.
+`OP_ACCOUNT`, `TACET_PROJECTS`), a flag wins over both; `tacet config` says when one does.
+
+## Profiles
+
+Some facts are not secret but repeated in every project: the company name and
+address in legal notices, mail footers and invoices. A profile keeps them in
+one file, and each project gets a generated JSON file to read them from.
+
+Profiles are separate from secrets. They never pass through 1Password or the
+local store, need no sign-in, and the generated file is meant to be committed.
+Do not put anything confidential in a profile.
+
+```yaml
+# ~/.config/tacet/profiles.yml (or profiles.json, or $TACET_PROFILES)
+version: 1
+profiles:
+  acme:
+    name: Acme Example Ltd
+    street: 1 Example Street
+    postcode: "01234"
+    city: {de: Musterstadt, en: Exampletown}
+    former:                        # earlier values, never written into a project
+      - {until: "2026-01-31", find: ["9 Old Road"]}
+```
+
+The fields are yours to choose. Values are strings, or maps and lists of
+strings; quote postcodes and dates. Other keys next to `profiles` are ignored.
+
+```yaml
+# tacet.yml
+version: 1
+project: acme/site
+profile:
+  use: acme
+  write: app/profile.json
+```
+
+```
+$ tacet profile sync           # writes app/profile.json, commit it
+  ✓  acme/site  app/profile.json (acme): written, commit it
+$ tacet profile check          # exit 1 if the file is missing or out of date
+$ tacet config set projects ~/code
+$ tacet profile sync --all     # after a change: every project below ~/code
+$ tacet profile show           # the profiles and the projects that use them
+```
+
+Builds read the committed file and need neither tacet nor the profiles file.
+`tacet profile check` compares against the profiles file, so a CI job that runs
+it needs that file as well (`TACET_PROFILES`).
+
+`profile:` needs tacet 0.7 or newer. Older versions reject a `tacet.yml` with a
+field they do not know, for every command, so update tacet on servers and in CI
+before adding it.
 
 ## CI variables
 
@@ -234,13 +288,14 @@ tacet check [--verify]                            manifest ↔ bindings ↔ back
 tacet diff FILE...                                same values as these .env files? (no values shown)
 tacet export [--format sh|dotenv]                 eval "$(tacet export)"
 tacet ci ls|set|rm [NAME]                         GitLab CI/CD variables or GitHub Actions secrets
+tacet profile show|sync|check [--all]             shared facts that are not secret, as JSON in your projects
 tacet run -- COMMAND [ARGS...]                    run with the secrets in the environment
 tacet lock                                        end this terminal's 1Password session (macOS)
 ```
 
 Every command takes `--stage NAME` (default `$TACET_STAGE`, else `tacet config set stage`, else `dev`) and
 `-f PATH` for the manifest. Files can be moved with `TACET_HOME`,
-`TACET_BINDINGS`, `TACET_STORE` and `TACET_IDENTITY`.
+`TACET_BINDINGS`, `TACET_STORE`, `TACET_IDENTITY` and `TACET_PROFILES`.
 
 ## Moving a project over
 

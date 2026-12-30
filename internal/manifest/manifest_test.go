@@ -40,11 +40,33 @@ func TestParseRejects(t *testing.T) {
 		"unknown":     "version: 1\nproject: x\nvalues: {}\n",
 		"empty":       "",
 		"secretfield": "version: 1\nproject: x\nsecrets: {A: {value: oops}}\n",
+
+		"profile empty":    "version: 1\nproject: x\nprofile: {}\n",
+		"profile no write": "version: 1\nproject: x\nprofile: {use: acme}\n",
+		"profile outside":  "version: 1\nproject: x\nprofile: {use: acme, write: ../profile.json}\n",
+		"profile absolute": "version: 1\nproject: x\nprofile: {use: acme, write: /tmp/profile.json}\n",
+		"profile not json": "version: 1\nproject: x\nprofile: {use: acme, write: tacet.yml}\n",
+		"profile field":    "version: 1\nproject: x\nprofile: {use: acme, write: p.json, street: oops}\n",
 	}
 	for name, src := range cases {
 		if _, err := Parse([]byte(src)); err == nil {
 			t.Errorf("%s: expected an error", name)
 		}
+	}
+}
+
+func TestProfile(t *testing.T) {
+	m, err := Parse([]byte("version: 1\nproject: x\nprofile:\n  use: acme\n  write: app/profile.json\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.Path = filepath.Join("some", "dir", FileName)
+	if m.Profile.Use != "acme" || m.ProfilePath() != filepath.Join("some", "dir", "app", "profile.json") {
+		t.Fatalf("%+v %s", m.Profile, m.ProfilePath())
+	}
+	plain := &Manifest{Version: 1, Project: "p"}
+	if data, _ := plain.Marshal(); strings.Contains(string(data), "profile") || plain.ProfilePath() != "" {
+		t.Fatalf("a manifest without a profile mentions one:\n%s", data)
 	}
 }
 

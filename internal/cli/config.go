@@ -3,6 +3,8 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"text/tabwriter"
 
@@ -18,9 +20,10 @@ const configUsage = `usage:
 Settings:
   stage        stage when --stage is not given (default "dev")
   op-account   1Password account for the desktop app sign-in
+  projects     directory with your projects, for tacet profile --all
 
 An environment variable wins over the file (TACET_STAGE; TACET_OP_ACCOUNT,
-OP_ACCOUNT), a flag wins over both.
+OP_ACCOUNT; TACET_PROJECTS), a flag wins over both.
 `
 
 func (a *app) cmdConfig(args []string) error {
@@ -81,6 +84,15 @@ func (a *app) cmdConfig(args []string) error {
 		v := strings.TrimSpace(rest[1])
 		if v == "" || strings.ContainsAny(v, "\n\r") {
 			return fmt.Errorf("%s: give a value (use `tacet config unset %s` to remove it)", k.Key, k.Key)
+		}
+		if k.Key == "projects" {
+			// a relative path would mean something else in the next directory
+			if v, err = filepath.Abs(v); err != nil {
+				return err
+			}
+			if fi, err := os.Stat(v); err != nil || !fi.IsDir() {
+				return fmt.Errorf("projects: %s is not a directory", v)
+			}
 		}
 		k.Set(s, v)
 		if err := config.SaveSettings(s); err != nil {

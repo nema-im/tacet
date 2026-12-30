@@ -47,9 +47,11 @@ Usage:
   tacet diff FILE...                                compare with existing .env files (no values shown)
   tacet export [--format sh|dotenv]                 print the secrets, e.g. eval "$(tacet export)"
   tacet ci ls|set|rm [NAME]                         GitLab CI/CD variables or GitHub Actions secrets (tacet ci help)
+  tacet profile show|sync|check [--all]             shared facts such as a company address, written into projects as
+                                                    JSON; not secret (tacet profile help)
   tacet run -- COMMAND [ARGS...]                    run a command with the secrets in its environment
   tacet lock                                        end this 1Password desktop session (macOS)
-  tacet config [get|set|unset KEY [VALUE]]          your defaults: stage, op-account (tacet config help)
+  tacet config [get|set|unset KEY [VALUE]]          your defaults: stage, op-account, projects (tacet config help)
 
 Common flags (any command):
   --stage NAME    stage to use (default: $TACET_STAGE, else tacet config set stage, else "dev")
@@ -68,6 +70,7 @@ Files:
 Your own files (override with TACET_HOME, TACET_BINDINGS, TACET_STORE, TACET_IDENTITY):
   ~/.config/tacet/config.yml     your settings (tacet config)
   ~/.config/tacet/bindings.yml   your bindings; they win over the project's
+  ~/.config/tacet/profiles.yml   your profiles, or profiles.json (override with TACET_PROFILES)
   ~/.config/tacet/identity.txt   your age identity
   ~/.config/tacet/store/         the local encrypted store
 `
@@ -147,6 +150,8 @@ func run(args []string, stdin *os.File, stdout, stderr io.Writer) int {
 		err = a.cmdDiff(rest)
 	case "ci":
 		err = a.cmdCI(rest)
+	case "profile":
+		err = a.cmdProfile(rest)
 	case "lock":
 		if len(rest) != 0 {
 			err = errors.New("usage: tacet lock")

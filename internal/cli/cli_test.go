@@ -17,7 +17,7 @@ func setup(t *testing.T) *env {
 	t.Helper()
 	home := t.TempDir()
 	t.Setenv("TACET_HOME", home)
-	for _, k := range []string{"TACET_BINDINGS", "TACET_STORE", "TACET_IDENTITY", "TACET_STAGE", "TACET_OP_ACCOUNT", "OP_ACCOUNT"} {
+	for _, k := range []string{"TACET_BINDINGS", "TACET_STORE", "TACET_IDENTITY", "TACET_STAGE", "TACET_OP_ACCOUNT", "OP_ACCOUNT", "TACET_PROFILES", "TACET_PROJECTS"} {
 		t.Setenv(k, "")
 	}
 	dir := t.TempDir()

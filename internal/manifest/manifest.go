@@ -45,11 +45,33 @@ func (s *Secret) In(stage string) bool {
 	return false
 }
 
+// Profile says which shared profile the project uses and which file
+// `tacet profile sync` writes it to, relative to the manifest.
+type Profile struct {
+	Use   string `yaml:"use"`
+	Write string `yaml:"write"`
+}
+
+func (p *Profile) check() error {
+	p.Use, p.Write = strings.TrimSpace(p.Use), strings.TrimSpace(p.Write)
+	if p.Use == "" || p.Write == "" {
+		return errors.New("profile needs use (the profile's name) and write (the file to generate)")
+	}
+	if strings.Contains(p.Write, `\`) || !filepath.IsLocal(filepath.FromSlash(p.Write)) {
+		return fmt.Errorf("profile: write %q must be a path inside the project, with forward slashes", p.Write)
+	}
+	if !strings.HasSuffix(p.Write, ".json") {
+		return fmt.Errorf("profile: write %q must end in .json", p.Write)
+	}
+	return nil
+}
+
 // Manifest is the parsed content of tacet.yml.
 type Manifest struct {
 	Version int                `yaml:"version"`
 	Project string             `yaml:"project"`
 	Secrets map[string]*Secret `yaml:"secrets"`
+	Profile *Profile           `yaml:"profile,omitempty"`
 
 	// Path is the file the manifest was loaded from, if any.
 	Path string `yaml:"-"`
@@ -89,6 +111,11 @@ func Parse(data []byte) (*Manifest, error) {
 			m.Secrets[k] = &Secret{}
 		}
 	}
+	if m.Profile != nil {
+		if err := m.Profile.check(); err != nil {
+			return nil, err
+		}
+	}
 	return &m, nil
 }
 
@@ -123,6 +150,15 @@ func Find(dir string) (string, error) {
 		}
 		dir = parent
 	}
+}
+
+// ProfilePath is the file the project's profile is written to; "" when the
+// manifest names no profile.
+func (m *Manifest) ProfilePath() string {
+	if m.Profile == nil {
+		return ""
+	}
+	return filepath.Join(filepath.Dir(m.Path), filepath.FromSlash(m.Profile.Write))
 }
 
 // Keys returns the secret names in sorted order.
